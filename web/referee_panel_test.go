@@ -10,6 +10,8 @@ import (
 	"github.com/Team254/cheesy-arena/websocket"
 	gorillawebsocket "github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -30,6 +32,9 @@ func TestRefereePanel(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), `id="rulePickerCancelButton"`)
 	assert.Contains(t, recorder.Body.String(), `id="rulePickerModeToggle"`)
 	assert.Contains(t, recorder.Body.String(), `const foulRules = [`)
+	// The page's script builds the tile picker from this payload, which still carries the full text.
+	assert.Contains(t, recorder.Body.String(),
+		`"Description":"Do not cross the midfield line into the opponents half during AUTO."`)
 	assert.NotContains(t, recorder.Body.String(), "Coral")
 	assert.NotContains(t, recorder.Body.String(), "Algae")
 }
@@ -56,6 +61,34 @@ func TestRefereePanelFoulListRulePicker(t *testing.T) {
 	assert.Contains(t, body, "MA2601 [+RP]:")
 	assert.Contains(t, body, `openRulePicker('blue', 0, false, 4)`)
 	assert.Contains(t, body, "G403:")
+
+	options := ruleOptionTexts(body)
+	// The options carry the short name, the rule number, the severity and the ranking-point marker.
+	assert.Contains(t, options, "G403 [Minor Foul]: Midfield crossing during auto")
+	assert.Contains(t, options, "MA2601 [Major Foul + RP]: Contacting opponent's balance beam")
+	assert.Contains(t, options, "MA2602 [Major Foul + RP]: Contacting opponent on their beam")
+
+	// No option falls back to the full manual wording.
+	for _, rule := range game.GetAllRules() {
+		for _, option := range options {
+			assert.NotContains(t, option, rule.Description, "rule %s's option shows the full description",
+				rule.RuleNumber)
+		}
+	}
+
+	// Once a rule is chosen, the foul still shows its full description.
+	assert.Contains(t, body, "MA2601 [+RP]: Contacting the opposing team's balance beam at during the endgame")
+	assert.Contains(t, body, "G403: Do not cross the midfield line into the opponents half during AUTO.")
+}
+
+// Returns the text of each dropdown option in the foul list, with whitespace collapsed the way a browser renders it.
+func ruleOptionTexts(body string) []string {
+	matches := regexp.MustCompile(`(?s)<option[^>]*>(.*?)</option>`).FindAllStringSubmatch(body, -1)
+	options := make([]string, 0, len(matches))
+	for _, match := range matches {
+		options = append(options, strings.Join(strings.Fields(match[1]), " "))
+	}
+	return options
 }
 
 func TestRefereePanelTwoVsTwo(t *testing.T) {

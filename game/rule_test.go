@@ -49,6 +49,36 @@ func TestRuleIdsAreSequentialAndUnique(t *testing.T) {
 	assert.Equal(t, len(rules), len(GetAllRules()))
 }
 
+func TestRuleShortNames(t *testing.T) {
+	// A rule that appears at both severities must read the same in both dropdowns.
+	shortNamesByNumber := map[string]string{}
+	// Two rules at the same severity with the same short name would be indistinguishable in the dropdown.
+	ruleNumbersBySeverityAndName := map[string]string{}
+	for _, rule := range rules {
+		assert.NotEmpty(t, rule.ShortName, "rule %s has no short name", rule.RuleNumber)
+		// The short name is what the rule dropdown shows, so it must actually be shorter than the full text.
+		assert.Less(t, len(rule.ShortName), len(rule.Description), "rule %s's short name is not shorter than its "+
+			"description", rule.RuleNumber)
+
+		if shortName, ok := shortNamesByNumber[rule.RuleNumber]; ok {
+			assert.Equal(t, shortName, rule.ShortName, "rule %s has two short names", rule.RuleNumber)
+		} else {
+			shortNamesByNumber[rule.RuleNumber] = rule.ShortName
+		}
+
+		severity := "Minor"
+		if rule.IsMajor {
+			severity = "Major"
+		}
+		severityAndName := severity + " " + rule.ShortName
+		if otherRuleNumber, ok := ruleNumbersBySeverityAndName[severityAndName]; ok {
+			assert.Fail(t, "rules share a short name", "rules %s and %s both use %q for a %s foul", otherRuleNumber,
+				rule.RuleNumber, rule.ShortName, severity)
+		}
+		ruleNumbersBySeverityAndName[severityAndName] = rule.RuleNumber
+	}
+}
+
 func TestRuleCounts(t *testing.T) {
 	numMajor, numMinor, numRankingPoint := 0, 0, 0
 	for _, rule := range rules {

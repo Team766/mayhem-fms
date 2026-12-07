@@ -41,8 +41,7 @@
     {{range $rule := .rules}}
     {{if eq $.foul.IsMajor $rule.IsMajor}}
     <option value="{{$rule.Id}}" {{if eq $.foul.RuleId $rule.Id}} selected{{end}}>{{$rule.RuleNumber}}
-      [{{if $rule.IsRankingPoint}}{{if $rule.IsMajor}}Major{{else}}Minor{{end}} Foul + RP
-      {{else}}{{if $rule.IsMajor}}Major{{else}}Minor{{end}} Foul{{end}}]: {{$rule.Description}}
+      [{{if $rule.IsMajor}}Major{{else}}Minor{{end}} Foul{{if $rule.IsRankingPoint}} + RP{{end}}]: {{$rule.ShortName}}
     </option>
     {{end}}
     {{end}}
